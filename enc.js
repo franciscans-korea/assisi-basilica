@@ -17,7 +17,7 @@ function encode(px,W,H){ // px: RGBA, 결과: 블록 16바이트
     const h=0x53|(8<<13); out[o]=h&255;out[o+1]=h>>8&255; let acc=h>>16&1,n=1,p=o+2; for(let k=0;k<6;k++){acc|=q[k]<<n;out[p++]=acc&255;acc>>=8;} out[p]|=acc&1;
     for(let i=0;i<16;i++)for(let j=0;j<3;j++)if(w[i]>>j&1){const bit=127-(3*i+j);out[o+(bit>>3)]|=1<<(bit&7);} }
   encode.mse=se/(bw*bh*48); return out; }
-if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope) self.onmessage=async({data:{id,url,astc}})=>{ try{
-  const r=self.caches&&await caches.match(url).catch(()=>null)||await fetch(url); /* 아이폰에서는 일꾼의 요청이 서비스 워커를 거치지 않아 저장본을 직접 찾는다 */ if(!r.ok) throw new Error(url+' '+r.status); const bm=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'}); let W=bm.width,H=bm.height,src=bm,use=astc; const lv=[],tr=[];
+if(typeof WorkerGlobalScope!=='undefined'&&self instanceof WorkerGlobalScope) self.onmessage=async({data:{id,blob,astc}})=>{ try{
+  const bm=await createImageBitmap(blob,{colorSpaceConversion:'none'}); let W=bm.width,H=bm.height,src=bm,use=astc; const lv=[],tr=[];
   for(;;){ const c=new OffscreenCanvas(W,H),g=c.getContext('2d',{willReadFrequently:true}); g.imageSmoothingQuality='high'; if(src===bm){g.translate(0,H);g.scale(1,-1);} g.drawImage(src,0,0,W,H); if(src===bm) bm.close(); else src.width=src.height=1; const d=g.getImageData(0,0,W,H).data, e=use&&encode(d,W,H); if(e&&!lv.length&&encode.mse>16) use=false; const a=use?e:new Uint8Array(d.buffer); lv.push({width:W,height:H,data:a}); tr.push(a.buffer); src=c; if(W===1&&H===1) break; W=Math.max(1,W>>1);H=Math.max(1,H>>1); } src.width=src.height=1;
   self.postMessage({id,lv,astc:use},tr); }catch(e){ self.postMessage({id,err:String(e.message||e)}); } };
